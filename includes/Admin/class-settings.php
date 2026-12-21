@@ -80,19 +80,69 @@ class Settings
         $rateLimit = isset($input['rate_limit_per_minute']) ? (int) $input['rate_limit_per_minute'] : 120;
         $sanitized['rate_limit_per_minute'] = max(0, min(10000, $rateLimit));
 
-        // Preserve existing overrides if not modified via settings form
-        $sanitized['overrides'] = $existing['overrides'] ?? [];
+        // 6. Overrides: sanitize incoming overrides when provided (e.g. via handleSaveOverride/handleDeleteOverride),
+        // or preserve existing overrides when saving the global Scope & Settings form.
+        if (array_key_exists('overrides', $input) && is_array($input['overrides'])) {
+            $sanitized['overrides'] = self::sanitizeOverrides($input['overrides']);
+        } else {
+            $sanitized['overrides'] = $existing['overrides'] ?? [];
+        }
 
         LogManager::resetSettingsCache();
 
-        add_settings_error(
-            'central_logger_messages',
-            'central_logger_updated',
-            __('Fardara Central Logger settings saved successfully.', 'fardara-central-logger'),
-            'updated'
-        );
+        if (!array_key_exists('overrides', $input) && function_exists('add_settings_error')) {
+            add_settings_error(
+                'central_logger_messages',
+                'central_logger_updated',
+                __('Fardara Central Logger settings saved successfully.', 'fardara-central-logger'),
+                'updated'
+            );
+        }
 
         return $sanitized;
+    }
+
+    /**
+     * Sanitize per-plugin override rules.
+     *
+     * @param array<int|string, mixed> $rawOverrides Raw overrides map.
+     * @return array<string, array{threshold: string, categories: array<string, bool>, retention_days: int|null}>
+     */
+    private static function sanitizeOverrides(array $rawOverrides): array
+    {
+        $thresholdOptions = LogLevel::getThresholdOptions();
+        $cleanOverrides = [];
+
+        foreach ($rawOverrides as $rawSlug => $rule) {
+            if (!is_string($rawSlug) || !is_array($rule)) {
+                continue;
+            }
+
+            $slug = sanitize_key($rawSlug);
+            if ($slug === '') {
+                continue;
+            }
+
+            $rawThreshold = isset($rule['threshold']) ? sanitize_key((string) $rule['threshold']) : LogLevel::DEBUG;
+            $threshold = array_key_exists($rawThreshold, $thresholdOptions) ? $rawThreshold : LogLevel::DEBUG;
+
+            $rawCategories = isset($rule['categories']) && is_array($rule['categories']) ? $rule['categories'] : [];
+            $categories = [];
+            foreach (LogCategory::all() as $cat) {
+                $categories[$cat] = !empty($rawCategories[$cat]);
+            }
+
+            $hasRetention = array_key_exists('retention_days', $rule) && $rule['retention_days'] !== null && $rule['retention_days'] !== '' && is_numeric($rule['retention_days']);
+            $retentionDays = $hasRetention ? max(0, min(3650, (int) $rule['retention_days'])) : null;
+
+            $cleanOverrides[$slug] = [
+                'threshold' => $threshold,
+                'categories' => $categories,
+                'retention_days' => $retentionDays,
+            ];
+        }
+
+        return $cleanOverrides;
     }
 
     /**

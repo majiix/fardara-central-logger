@@ -15,7 +15,7 @@ if (!defined('CENTRAL_LOGGER_PATH')) {
     define('CENTRAL_LOGGER_PATH', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 }
 if (!defined('CENTRAL_LOGGER_VERSION')) {
-    define('CENTRAL_LOGGER_VERSION', '1.2.0');
+    define('CENTRAL_LOGGER_VERSION', '1.2.1');
 }
 if (!defined('CENTRAL_LOGGER_URL')) {
     define('CENTRAL_LOGGER_URL', 'https://example.com/wp-content/plugins/fardara-central-logger/');
@@ -352,6 +352,44 @@ LogManager::resetSettingsCache();
 \CentralLogger\CronHandler::handleDailyPruning();
 
 assertTest('Cron Pruning (global=0, noisy-plugin=7): skips global prune and prunes only noisy-plugin', count($recordedDeletes) === 1 && str_contains($recordedDeletes[0]['sql'] ?? '', 'source_plugin = %s') && ($recordedDeletes[0]['args'][0] ?? '') === 'noisy-plugin');
+
+// 21. Settings::sanitizeSettings preserves incoming overrides on save/delete and keeps existing on global form save
+$GLOBALS['mock_options'] = [];
+LogManager::resetSettingsCache();
+
+$incomingWithOverride = LogManager::getSettings();
+$incomingWithOverride['overrides'] = [
+    'automatewoo' => [
+        'threshold' => LogLevel::INFO,
+        'categories' => LogCategory::getDefaultCategoryFlags(),
+        'retention_days' => 30,
+    ],
+];
+$sanitizedSave = \CentralLogger\Admin\Settings::sanitizeSettings($incomingWithOverride);
+update_option(LogManager::OPTION_KEY, $sanitizedSave);
+LogManager::resetSettingsCache();
+
+assertTest('Settings sanitizeSettings: persists new plugin override including retention_days=30', isset($sanitizedSave['overrides']['automatewoo']) && ($sanitizedSave['overrides']['automatewoo']['retention_days'] ?? null) === 30);
+
+// Global Scope & Settings form omits 'overrides' key -> existing overrides must be preserved
+$globalFormInput = [
+    'threshold' => LogLevel::WARNING,
+    'categories' => LogCategory::getDefaultCategoryFlags(),
+    'retention_days' => 3,
+    'anonymize_pii' => '1',
+    'rate_limit_per_minute' => 120,
+];
+$sanitizedGlobal = \CentralLogger\Admin\Settings::sanitizeSettings($globalFormInput);
+update_option(LogManager::OPTION_KEY, $sanitizedGlobal);
+LogManager::resetSettingsCache();
+
+assertTest('Settings sanitizeSettings: global form save preserves existing overrides', isset($sanitizedGlobal['overrides']['automatewoo']) && ($sanitizedGlobal['overrides']['automatewoo']['retention_days'] ?? null) === 30);
+
+// Deleting an override passes overrides=[] -> must persist empty overrides
+$incomingDelete = LogManager::getSettings();
+$incomingDelete['overrides'] = [];
+$sanitizedDelete = \CentralLogger\Admin\Settings::sanitizeSettings($incomingDelete);
+assertTest('Settings sanitizeSettings: deleting override persists empty overrides array', $sanitizedDelete['overrides'] === []);
 
 echo PHP_EOL . "=== Test Results: {$passed} Passed, {$failed} Failed ===" . PHP_EOL . PHP_EOL;
 
