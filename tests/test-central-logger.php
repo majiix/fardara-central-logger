@@ -15,10 +15,13 @@ if (!defined('CENTRAL_LOGGER_PATH')) {
     define('CENTRAL_LOGGER_PATH', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 }
 if (!defined('CENTRAL_LOGGER_VERSION')) {
-    define('CENTRAL_LOGGER_VERSION', '1.1.0');
+    define('CENTRAL_LOGGER_VERSION', '1.2.0');
 }
 if (!defined('CENTRAL_LOGGER_URL')) {
     define('CENTRAL_LOGGER_URL', 'https://example.com/wp-content/plugins/fardara-central-logger/');
+}
+if (!defined('DAY_IN_SECONDS')) {
+    define('DAY_IN_SECONDS', 86400);
 }
 
 // Mock WordPress functions if running outside a full WP runtime
@@ -263,6 +266,92 @@ assertTest('RateLimiter: transient synchronized on shutdown with count 2', ($GLO
 
 // 11+. Run AutomateWoo & AutomateWoo SMS integration test suite
 require_once __DIR__ . '/test-automatewoo-integrations.php';
+
+// 20. Per-Plugin Log Retention Overrides & CronHandler Pruning
+$GLOBALS['mock_options'] = [];
+$GLOBALS['mock_transients'] = ['cl_distinct_source_plugins' => ['automatewoo', 'other-plugin']];
+LogManager::resetSettingsCache();
+
+update_option(LogManager::OPTION_KEY, [
+    'threshold' => LogLevel::DEBUG,
+    'categories' => LogCategory::getDefaultCategoryFlags(),
+    'retention_days' => 3,
+    'overrides' => [
+        'automatewoo' => [
+            'threshold' => LogLevel::INFO,
+            'categories' => LogCategory::getDefaultCategoryFlags(),
+            'retention_days' => 30,
+        ],
+        'audit-forever' => [
+            'threshold' => LogLevel::INFO,
+            'categories' => LogCategory::getDefaultCategoryFlags(),
+            'retention_days' => 0,
+        ],
+        'inherit-plugin' => [
+            'threshold' => LogLevel::WARNING,
+            'categories' => LogCategory::getDefaultCategoryFlags(),
+            'retention_days' => null,
+        ],
+    ],
+]);
+LogManager::resetSettingsCache();
+
+assertTest('Retention: plugin with custom override returns 30 days', LogManager::getPluginRetentionDays('automatewoo') === 30);
+assertTest('Retention: plugin with 0 override returns 0 (indefinite)', LogManager::getPluginRetentionDays('audit-forever') === 0);
+assertTest('Retention: plugin with null override inherits global 3 days', LogManager::getPluginRetentionDays('inherit-plugin') === 3);
+assertTest('Retention: unlisted plugin inherits global 3 days', LogManager::getPluginRetentionDays('other-plugin') === 3);
+assertTest('Retention: getRetentionOverrides returns only explicit overrides', LogManager::getRetentionOverrides() === ['automatewoo' => 30, 'audit-forever' => 0]);
+
+// Test CronHandler::handleDailyPruning SQL queries via spy wpdb
+$recordedDeletes = [];
+$GLOBALS['wpdb'] = new class ($recordedDeletes) {
+    public string $prefix = 'wp_';
+    /** @var array<int, array{sql: string, args: array<int, mixed>}> */
+    private array $log;
+
+    /** @param array<int, array{sql: string, args: array<int, mixed>}> $log */
+    public function __construct(array &$log)
+    {
+        $this->log = &$log;
+    }
+
+    public function prepare(string $query, mixed ...$args): string
+    {
+        $this->log[] = ['sql' => $query, 'args' => $args];
+        return $query;
+    }
+
+    public function query(string $sql): int
+    {
+        return 1;
+    }
+};
+
+\CentralLogger\CronHandler::handleDailyPruning();
+
+assertTest('Cron Pruning (global=3, aw=30, forever=0): executes exactly 2 DELETE queries (automatewoo + global excluding overrides)', count($recordedDeletes) === 2);
+assertTest('Cron Pruning: 1st query prunes automatewoo with source_plugin = %s', str_contains($recordedDeletes[0]['sql'] ?? '', 'source_plugin = %s') && ($recordedDeletes[0]['args'][0] ?? '') === 'automatewoo');
+assertTest('Cron Pruning: 2nd query prunes global with NOT IN excluding automatewoo and audit-forever', str_contains($recordedDeletes[1]['sql'] ?? '', 'source_plugin NOT IN (%s, %s)') && in_array('automatewoo', $recordedDeletes[1]['args'] ?? [], true) && in_array('audit-forever', $recordedDeletes[1]['args'] ?? [], true) && !in_array('inherit-plugin', $recordedDeletes[1]['args'] ?? [], true));
+assertTest('Cron Pruning: invalidates cl_distinct_source_plugins transient after deleting rows', !isset($GLOBALS['mock_transients']['cl_distinct_source_plugins']));
+
+// Edge case: global = 0 (indefinite), per-plugin override = 7 days
+$recordedDeletes = [];
+update_option(LogManager::OPTION_KEY, [
+    'threshold' => LogLevel::DEBUG,
+    'categories' => LogCategory::getDefaultCategoryFlags(),
+    'retention_days' => 0,
+    'overrides' => [
+        'noisy-plugin' => [
+            'threshold' => LogLevel::DEBUG,
+            'categories' => LogCategory::getDefaultCategoryFlags(),
+            'retention_days' => 7,
+        ],
+    ],
+]);
+LogManager::resetSettingsCache();
+\CentralLogger\CronHandler::handleDailyPruning();
+
+assertTest('Cron Pruning (global=0, noisy-plugin=7): skips global prune and prunes only noisy-plugin', count($recordedDeletes) === 1 && str_contains($recordedDeletes[0]['sql'] ?? '', 'source_plugin = %s') && ($recordedDeletes[0]['args'][0] ?? '') === 'noisy-plugin');
 
 echo PHP_EOL . "=== Test Results: {$passed} Passed, {$failed} Failed ===" . PHP_EOL . PHP_EOL;
 

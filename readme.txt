@@ -5,7 +5,7 @@ Tags: logging, logger, developer, error-log, debug, centralized-logging, rest-ap
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -130,6 +130,9 @@ Client plugins can use `function_exists('central_logger_log')` or `class_exists(
 Navigate to **Fardara Central Logger** under the Tools menu in the admin dashboard, apply any desired filters, and click **Export CSV** or **Export JSON**.
 
 == Changelog ==
+
+= 1.2.0 =
+* Added per-plugin Log Retention Period overrides under **Plugin Overrides** (inherit global, retain indefinitely with `0`, or specify custom retention days per plugin slug during daily WP-Cron pruning).
 
 = 1.1.0 =
 * Added built-in AutomateWoo compatibility (`automatewoo` source slug) auditing settings changes, workflow add/edit/status toggle/duplicate/trash/restore/delete events, manual workflow runs (Manual Workflow Runner, Queue Run Now, Log Re-run), and AutomateWoo Tools usage.

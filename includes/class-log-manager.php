@@ -93,6 +93,57 @@ final class LogManager
     }
 
     /**
+     * Get the effective retention period (in days) for a given plugin slug.
+     *
+     * Returns 0 when logs for the plugin should be retained indefinitely.
+     *
+     * @param string $sourcePlugin Source plugin slug.
+     * @return int Effective retention period in days.
+     */
+    public static function getPluginRetentionDays(string $sourcePlugin): int
+    {
+        $settings = self::getSettings();
+        $globalDays = max(0, min(3650, (int) ($settings['retention_days'] ?? 30)));
+        $slug = sanitize_key($sourcePlugin);
+
+        if ($slug !== '') {
+            $overrides = self::getRetentionOverrides();
+            if (array_key_exists($slug, $overrides)) {
+                return $overrides[$slug];
+            }
+        }
+
+        return $globalDays;
+    }
+
+    /**
+     * Get all per-plugin overrides that define an explicit retention period.
+     *
+     * @return array<string, int> Map of sanitized plugin slug => retention days (0 = indefinite).
+     */
+    public static function getRetentionOverrides(): array
+    {
+        $settings = self::getSettings();
+        $overrides = (array) ($settings['overrides'] ?? []);
+        $result = [];
+
+        foreach ($overrides as $slug => $rule) {
+            if (!is_string($slug) || !is_array($rule)) {
+                continue;
+            }
+            if (!array_key_exists('retention_days', $rule) || $rule['retention_days'] === null || $rule['retention_days'] === '') {
+                continue;
+            }
+            $cleanSlug = sanitize_key($slug);
+            if ($cleanSlug !== '') {
+                $result[$cleanSlug] = max(0, min(3650, (int) $rule['retention_days']));
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Determine whether a log event meets the active threshold and category filters.
      *
      * @param string $sourcePlugin Source plugin slug.

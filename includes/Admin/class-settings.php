@@ -126,11 +126,17 @@ class Settings
             $categories[$cat] = !empty($rawCategories[$cat]);
         }
 
+        $rawRetention = isset($_POST['override_retention_days']) ? trim(sanitize_text_field(wp_unslash((string) $_POST['override_retention_days']))) : '';
+        $retentionDays = ($rawRetention !== '' && is_numeric($rawRetention))
+            ? max(0, min(3650, (int) $rawRetention))
+            : null;
+
         $settings = LogManager::getSettings();
         $overrides = $settings['overrides'] ?? [];
         $overrides[$pluginSlug] = [
             'threshold' => $threshold,
             'categories' => $categories,
+            'retention_days' => $retentionDays,
         ];
         $settings['overrides'] = $overrides;
 
@@ -302,7 +308,7 @@ class Settings
             <div class="cl-settings-card">
                 <h2><?php esc_html_e('Active Per-Plugin Overrides', 'fardara-central-logger'); ?></h2>
                 <p class="description">
-                    <?php esc_html_e('Override the global severity threshold and active categories for specific plugins (e.g. debug everything for a newly developed plugin while keeping global logs at error level).', 'fardara-central-logger'); ?>
+                    <?php esc_html_e('Override the global severity threshold, active categories, and log retention period for specific plugins (e.g. keep global logs for 3 days while retaining automatewoo logs for 30 days).', 'fardara-central-logger'); ?>
                 </p>
 
                 <?php if (empty($overrides)) : ?>
@@ -311,16 +317,20 @@ class Settings
                     <table class="wp-list-table widefat fixed striped">
                         <thead>
                             <tr>
-                                <th style="width: 20%;"><?php esc_html_e('Plugin Slug', 'fardara-central-logger'); ?></th>
-                                <th style="width: 25%;"><?php esc_html_e('Severity Threshold', 'fardara-central-logger'); ?></th>
+                                <th style="width: 18%;"><?php esc_html_e('Plugin Slug', 'fardara-central-logger'); ?></th>
+                                <th style="width: 16%;"><?php esc_html_e('Severity Threshold', 'fardara-central-logger'); ?></th>
                                 <th><?php esc_html_e('Enabled Categories', 'fardara-central-logger'); ?></th>
-                                <th style="width: 120px;"><?php esc_html_e('Actions', 'fardara-central-logger'); ?></th>
+                                <th style="width: 18%;"><?php esc_html_e('Log Retention', 'fardara-central-logger'); ?></th>
+                                <th style="width: 100px;"><?php esc_html_e('Actions', 'fardara-central-logger'); ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($overrides as $slug => $rule) : 
                                 $ruleThreshold = $rule['threshold'] ?? LogLevel::DEBUG;
                                 $ruleCategories = (array) ($rule['categories'] ?? []);
+                                $hasCustomRetention = array_key_exists('retention_days', $rule) && $rule['retention_days'] !== null && $rule['retention_days'] !== '';
+                                $ruleRetentionDays = $hasCustomRetention ? max(0, min(3650, (int) $rule['retention_days'])) : null;
+                                $globalRetentionDays = (int) ($settings['retention_days'] ?? 30);
                                 $enabledCatNames = [];
                                 foreach ($ruleCategories as $catKey => $isEnabled) {
                                     if ($isEnabled) {
@@ -348,6 +358,35 @@ class Settings
                                             <?php foreach ($enabledCatNames as $c) : ?>
                                                 <span class="cl-badge cl-badge-category"><?php echo esc_html($c); ?></span>
                                             <?php endforeach; ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($ruleRetentionDays === null) : ?>
+                                            <em>
+                                                <?php
+                                                if ($globalRetentionDays > 0) {
+                                                    printf(
+                                                        /* translators: %d: global retention days */
+                                                        esc_html__('Inherit global (%d days)', 'fardara-central-logger'),
+                                                        $globalRetentionDays
+                                                    );
+                                                } else {
+                                                    esc_html_e('Inherit global (Indefinite)', 'fardara-central-logger');
+                                                }
+                                                ?>
+                                            </em>
+                                        <?php elseif ($ruleRetentionDays === 0) : ?>
+                                            <strong><?php esc_html_e('Indefinite (0 days)', 'fardara-central-logger'); ?></strong>
+                                        <?php else : ?>
+                                            <strong>
+                                                <?php
+                                                printf(
+                                                    /* translators: %d: retention days */
+                                                    esc_html(_n('%d day', '%d days', $ruleRetentionDays, 'fardara-central-logger')),
+                                                    $ruleRetentionDays
+                                                );
+                                                ?>
+                                            </strong>
                                         <?php endif; ?>
                                     </td>
                                     <td>
@@ -407,6 +446,16 @@ class Settings
                                         </label>
                                     <?php endforeach; ?>
                                 </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="override_retention_days"><?php esc_html_e('Log Retention Period', 'fardara-central-logger'); ?></label>
+                            </th>
+                            <td>
+                                <input type="number" id="override_retention_days" name="override_retention_days" min="0" max="3650" placeholder="<?php esc_attr_e('Inherit', 'fardara-central-logger'); ?>" class="small-text" />
+                                <span><?php esc_html_e('days (Leave blank to inherit global setting, or set to 0 to retain indefinitely)', 'fardara-central-logger'); ?></span>
+                                <p class="description"><?php esc_html_e('Custom retention period applied during daily pruning only for this plugin slug (e.g. keep 30 days while global retention is 3 days).', 'fardara-central-logger'); ?></p>
                             </td>
                         </tr>
                     </table>

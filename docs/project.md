@@ -56,7 +56,7 @@ Fardara Central Logger is a standalone WordPress plugin that serves as a central
 5. **Flood Protection**:
    - Rate limiting per source plugin with summary warning entries for suppressed logs.
 6. **Log Rotation**:
-   - Automated daily WP-Cron pruning with configurable retention period.
+   - Automated daily WP-Cron pruning with configurable global retention period and per-plugin retention overrides (inherit global, indefinite `0`, or custom day count per plugin slug).
 7. **Admin Dashboard**:
    - Filter by source plugin, severity level, category, date range, and free-text search.
    - Modal drawer to inspect and copy structured JSON context.
