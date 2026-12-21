@@ -15,7 +15,7 @@ if (!defined('CENTRAL_LOGGER_PATH')) {
     define('CENTRAL_LOGGER_PATH', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 }
 if (!defined('CENTRAL_LOGGER_VERSION')) {
-    define('CENTRAL_LOGGER_VERSION', '1.0.2');
+    define('CENTRAL_LOGGER_VERSION', '1.1.0');
 }
 if (!defined('CENTRAL_LOGGER_URL')) {
     define('CENTRAL_LOGGER_URL', 'https://example.com/wp-content/plugins/fardara-central-logger/');
@@ -260,6 +260,9 @@ $rateKey = 'cl_rate_' . $pluginHash . '_' . $minuteBucket;
 assertTest('RateLimiter: transient storage not populated synchronously during request', !isset($GLOBALS['mock_transients'][$rateKey]));
 RateLimiter::syncTransients();
 assertTest('RateLimiter: transient synchronized on shutdown with count 2', ($GLOBALS['mock_transients'][$rateKey] ?? 0) === 2);
+
+// 11+. Run AutomateWoo & AutomateWoo SMS integration test suite
+require_once __DIR__ . '/test-automatewoo-integrations.php';
 
 echo PHP_EOL . "=== Test Results: {$passed} Passed, {$failed} Failed ===" . PHP_EOL . PHP_EOL;
 

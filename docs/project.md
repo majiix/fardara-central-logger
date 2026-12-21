@@ -31,6 +31,10 @@ Fardara Central Logger is a standalone WordPress plugin that serves as a central
 - **`includes/Admin/class-admin-controller.php`**: Admin menu router under Tools (`tools.php?page=central-logger`), modal viewer, and action dispatcher.
 - **`includes/Admin/class-log-list-table.php`**: Custom `WP_List_Table` implementation with transient-cached distinct plugin filters and batch user cache priming.
 - **`includes/Admin/class-settings.php`**: Settings API handler and per-plugin overrides manager.
+- **`includes/Integrations/class-automate-woo.php`**: Built-in AutomateWoo compatibility bootstrap and settings change tracker (`automatewoo` slug).
+- **`includes/Integrations/class-automate-woo-action-tracker.php`**: Tracks AutomateWoo Manual Workflow Runner REST batches, Queue Run Now, Log Re-run, and Tools executions.
+- **`includes/Integrations/class-automate-woo-workflow-tracker.php`**: Request-deduplicated `aw_workflow` lifecycle tracker with pre/post diffing for create, edit, status toggle, duplicate, trash, restore, and permanent delete.
+- **`includes/Integrations/class-automate-woo-sms.php`**: Built-in AutomateWoo SMS compatibility module (`automatewoo-sms` slug) logging user-configurable settings changes while ignoring internal cron/idempotency options.
 - **`uninstall.php`**: Cleanup handler on plugin deletion.
 
 ## 4. Current Features
@@ -59,6 +63,10 @@ Fardara Central Logger is a standalone WordPress plugin that serves as a central
    - Direct CSV and JSON exports.
 8. **Native GitHub Updater**:
    - Manual one-click update directly from the public GitHub repository (`main` branch) from the settings page or plugins list.
+9. **AutomateWoo & AutomateWoo SMS Built-in Compatibility**:
+   - Auto-activates when AutomateWoo or AutomateWoo SMS is active (tunable via Per-Plugin Overrides using slugs `automatewoo` and `automatewoo-sms`).
+   - Audits AutomateWoo settings changes, workflow CRUD/status/duplication/trash/delete lifecycle, admin manual workflow runs (Manual Workflow Runner, Queue Run Now, Log Re-run), and AutomateWoo Tools execution while excluding automated AutomateWoo workflow logs.
+   - Audits AutomateWoo SMS settings changes (Lunar Calendar day offset, TSMS credentials with forced password redaction, GitHub updater branch) while ignoring daily cron state options.
 
 ## 5. Verification Commands
 Run automated tests locally via CLI:

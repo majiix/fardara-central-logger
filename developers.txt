@@ -2,7 +2,7 @@
 FARDARA CENTRAL LOGGER - DEVELOPER & AI AGENT INTEGRATION GUIDE
 ================================================================================
 
-Version: 1.0.2
+Version: 1.1.0
 Author: Fardara
 Target Audience: Plugin Developers, Systems Integrators, AI Coding Agents
 
@@ -345,6 +345,11 @@ Administrators can configure logging behavior from WordPress Admin:
 - Per-Plugin Overrides: Tools > Fardara Central Logger > Plugin Overrides
   - Target specific plugin slugs (e.g. 'my-plugin-slug') to log in 'debug' mode
     while leaving the global site threshold at 'warning' or 'error'.
+  - Built-in compatibility integrations automatically log under source slugs
+    'automatewoo' (AutomateWoo settings, workflow lifecycle, manual workflow
+    runs, and tools usage; automated AutomateWoo logs are excluded) and
+    'automatewoo-sms' (AutomateWoo SMS settings changes). Both can be tuned or
+    disabled independently via Per-Plugin Overrides.
 
 ================================================================================
 END OF INTEGRATION GUIDE

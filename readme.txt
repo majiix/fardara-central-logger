@@ -5,7 +5,7 @@ Tags: logging, logger, developer, error-log, debug, centralized-logging, rest-ap
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.2
+Stable tag: 1.1.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,7 @@ Fardara Central Logger acts as a centralized, high-performance logging backend f
 * **Transient Rate Limiting**: Prevents noisy plugins from flooding the database with automatic suppression summaries.
 * **Log Rotation**: Scheduled daily WP-Cron pruning with configurable retention days.
 * **Admin Dashboard & Exporter**: Filterable and searchable log explorer with JSON inspector modal and direct CSV/JSON export.
+* **Built-in AutomateWoo & AutomateWoo SMS Compatibility**: Automatically audits AutomateWoo settings changes, workflow lifecycle changes (create, edit, status toggle, duplicate, trash, restore, delete), admin manual workflow runs (Manual Workflow Runner, Queue Run Now, Log Re-run), AutomateWoo tools execution, and AutomateWoo SMS settings changes without duplicating automated AutomateWoo execution logs.
 
 == Installation ==
 
@@ -129,6 +130,10 @@ Client plugins can use `function_exists('central_logger_log')` or `class_exists(
 Navigate to **Fardara Central Logger** under the Tools menu in the admin dashboard, apply any desired filters, and click **Export CSV** or **Export JSON**.
 
 == Changelog ==
+
+= 1.1.0 =
+* Added built-in AutomateWoo compatibility (`automatewoo` source slug) auditing settings changes, workflow add/edit/status toggle/duplicate/trash/restore/delete events, manual workflow runs (Manual Workflow Runner, Queue Run Now, Log Re-run), and AutomateWoo Tools usage.
+* Added built-in AutomateWoo SMS compatibility (`automatewoo-sms` source slug) auditing user-configurable plugin settings changes (Lunar Calendar day offset, TSMS credentials with password redaction, and updater branch) while excluding internal cron state options.
 
 = 1.0.2 =
 * High-throughput performance optimizations: in-memory request log buffering with single bulk INSERT on request shutdown.
